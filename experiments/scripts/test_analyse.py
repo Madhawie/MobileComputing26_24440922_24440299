@@ -28,8 +28,12 @@ def row(label, ms, sent=100, received=200, success=1, conflicts=0):
 class ParseLabelTest(unittest.TestCase):
     def test_label_with_overlap(self):
         c = analyse.parse_label("E1-n500-c10-S2-4G-o0-r3")
-        self.assertEqual(c, {"experiment": "E1", "records": 500, "changed": 10, "strategy": "S2",
-                             "network": "4G", "overlap": 0, "run": 3})
+        self.assertEqual(c, {"experiment": "E1", "records": 500, "changed": 10, "changed_count": None,
+                             "strategy": "S2", "network": "4G", "overlap": 0, "run": 3})
+
+    def test_fixed_count_label(self):
+        c = analyse.parse_label("E1-n5000-k10-S3-4G-o0-r2")
+        self.assertEqual((c["records"], c["changed"], c["changed_count"]), (5000, None, 10))
 
     def test_older_label_without_overlap(self):
         c = analyse.parse_label("E1-n50-c10-S1-4G-r1")
@@ -91,7 +95,7 @@ class SummariseTest(unittest.TestCase):
             code = analyse.main([str(path), "--name", "t", "--out", out])
             self.assertEqual(code, 0)
             self.assertTrue((Path(out) / "t_summary.csv").exists())
-            self.assertIn("| E2 | 1000 | 1 | S3 | 4G | 1/1 | 120 |",
+            self.assertIn("| E2 | 1000 | 1 % | S3 | 4G | 1/1 | 120 |",
                           (Path(out) / "t_summary.md").read_text())
 
 

@@ -25,7 +25,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 LABEL = re.compile(
-    r"^(?P<exp>E\d+|TEST)-n(?P<records>\d+)-c(?P<changed>\d+)-(?P<strategy>S\d)"
+    r"^(?P<exp>E\d+|TEST)-n(?P<records>\d+)-(?:c(?P<changed>\d+)|k(?P<count>\d+))-(?P<strategy>S\d)"
     r"-(?P<network>[A-Za-z0-9]+)(?:-o(?P<overlap>\d+))?-r(?P<run>\d+)$"
 )
 
@@ -43,7 +43,7 @@ VARIED = {
 STRATEGY_COLORS = {"S1": "#9B2C48", "S2": "#E0A030", "S3": "#5E4E9A"}
 
 SUMMARY_COLUMNS = [
-    "experiment", "records", "changed_pct", "strategy", "network", "overlap", "runs",
+    "experiment", "records", "changed_pct", "changed_count", "strategy", "network", "overlap", "runs",
     "failed", "time_mean_ms", "time_median_ms", "time_min_ms", "time_max_ms", "time_p95_ms", "time_sd_ms",
     "sent_mean_b", "received_mean_b", "total_mean_kb", "conflicts", "duplicates", "retries",
 ]
@@ -58,7 +58,9 @@ def parse_label(label):
     return {
         "experiment": d["exp"],
         "records": int(d["records"]),
-        "changed": int(d["changed"]),
+        # c10 = 10 % of the records changed; k10 = exactly 10 records changed (E1).
+        "changed": int(d["changed"]) if d["changed"] is not None else None,
+        "changed_count": int(d["count"]) if d["count"] is not None else None,
         "strategy": d["strategy"],
         "network": d["network"],
         "overlap": int(d["overlap"]) if d["overlap"] is not None else None,
@@ -103,15 +105,17 @@ def summarise(rows):
     """One summary row per configuration, in the order configurations first appear."""
     groups = OrderedDict()
     for r in rows:
-        key = (r["experiment"], r["records"], r["changed"], r["strategy"], r["network"], r["overlap"])
+        key = (r["experiment"], r["records"], r["changed"], r["changed_count"], r["strategy"], r["network"], r["overlap"])
         groups.setdefault(key, []).append(r)
 
     out = []
-    for (exp, records, changed, strategy, network, overlap), runs in groups.items():
+    for (exp, records, changed, changed_count, strategy, network, overlap), runs in groups.items():
         ok = [r for r in runs if r["success"]]
         times = [r["duration"] for r in ok]
         row = {
-            "experiment": exp, "records": records, "changed_pct": changed,
+            "experiment": exp, "records": records,
+            "changed_pct": "" if changed is None else changed,
+            "changed_count": "" if changed_count is None else changed_count,
             "strategy": strategy, "network": network,
             "overlap": "" if overlap is None else overlap,
             "runs": len(runs), "failed": len(runs) - len(ok),
@@ -146,13 +150,15 @@ def write_csv(summary, path):
 
 def write_markdown(summary, path):
     """A table that can be pasted into the report."""
-    head = ["Exp", "Records", "Changed %", "Strategy", "Network", "Runs",
+    head = ["Exp", "Records", "Changed", "Strategy", "Network", "Runs",
             "Mean ms", "Median ms", "Range ms", "Sent KB", "Received KB", "Conflicts"]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for s in summary:
         kb = lambda b: "" if b == "" else f"{b / 1024:.1f}"
         lines.append("| " + " | ".join(str(v) for v in [
-            s["experiment"], s["records"], s["changed_pct"], s["strategy"], s["network"],
+            s["experiment"], s["records"],
+            f'{s["changed_count"]} records' if s["changed_count"] != "" else f'{s["changed_pct"]} %',
+            s["strategy"], s["network"],
             f'{s["runs"] - s["failed"]}/{s["runs"]}',
             s.get("time_mean_ms", ""), s.get("time_median_ms", ""),
             f'{s["time_min_ms"]}–{s["time_max_ms"]}' if "time_min_ms" in s else "",
