@@ -3,7 +3,7 @@
 Every measured sync has a label such as ``E1-n500-c10-S2-4G-o0-r3``
 (experiment, records, % changed, strategy, network, pull overlap, run).
 Rows of the same configuration (all runs r1..rN) are grouped and reduced to
-mean / median / p95 of the sync time and the mean bytes sent and received.
+mean / median / min / max (range) / p95 of the sync time and the mean bytes sent and received.
 
     python3 experiments/scripts/analyse.py experiments/data/e1_data_volume.csv
     python3 experiments/scripts/analyse.py experiments/data/*.csv --name e1_e3
@@ -39,9 +39,12 @@ VARIED = {
     "E3": ("network", "Network profile"),
 }
 
+# Same colour for a strategy in every graph (and on the slides).
+STRATEGY_COLORS = {"S1": "#9B2C48", "S2": "#E0A030", "S3": "#5E4E9A"}
+
 SUMMARY_COLUMNS = [
     "experiment", "records", "changed_pct", "strategy", "network", "overlap", "runs",
-    "failed", "time_mean_ms", "time_median_ms", "time_p95_ms", "time_sd_ms",
+    "failed", "time_mean_ms", "time_median_ms", "time_min_ms", "time_max_ms", "time_p95_ms", "time_sd_ms",
     "sent_mean_b", "received_mean_b", "total_mean_kb", "conflicts", "duplicates", "retries",
 ]
 
@@ -122,6 +125,8 @@ def summarise(rows):
             row.update(
                 time_mean_ms=round(statistics.mean(times)),
                 time_median_ms=round(statistics.median(times)),
+                time_min_ms=min(times),
+                time_max_ms=max(times),
                 time_p95_ms=p95(times),
                 time_sd_ms=round(statistics.stdev(times)) if len(times) > 1 else 0,
                 sent_mean_b=round(sent),
@@ -142,14 +147,15 @@ def write_csv(summary, path):
 def write_markdown(summary, path):
     """A table that can be pasted into the report."""
     head = ["Exp", "Records", "Changed %", "Strategy", "Network", "Runs",
-            "Mean ms", "Median ms", "p95 ms", "Sent KB", "Received KB", "Conflicts"]
+            "Mean ms", "Median ms", "Range ms", "Sent KB", "Received KB", "Conflicts"]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for s in summary:
         kb = lambda b: "" if b == "" else f"{b / 1024:.1f}"
         lines.append("| " + " | ".join(str(v) for v in [
             s["experiment"], s["records"], s["changed_pct"], s["strategy"], s["network"],
             f'{s["runs"] - s["failed"]}/{s["runs"]}',
-            s.get("time_mean_ms", ""), s.get("time_median_ms", ""), s.get("time_p95_ms", ""),
+            s.get("time_mean_ms", ""), s.get("time_median_ms", ""),
+            f'{s["time_min_ms"]}–{s["time_max_ms"]}' if "time_min_ms" in s else "",
             kb(s.get("sent_mean_b", "")), kb(s.get("received_mean_b", "")), s["conflicts"],
         ]) + " |")
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -185,12 +191,17 @@ def plot(summary, out_dir, name):
             points = {x_value(s, key): s for s in rows if s["strategy"] == strategy}
             xs_s = [x for x in order if x in points]
             pos = [order.index(x) for x in xs_s] if key == "network" else xs_s
-            ax_t.errorbar(pos, [points[x]["time_mean_ms"] for x in xs_s],
-                          yerr=[points[x]["time_sd_ms"] for x in xs_s],
-                          marker="o", capsize=3, label=strategy)
-            ax_b.plot(pos, [points[x]["total_mean_kb"] for x in xs_s], marker="o", label=strategy)
+            medians = [points[x]["time_median_ms"] for x in xs_s]
+            # Whiskers show the full range (min to max): with 5 runs that is
+            # more honest than a standard deviation or a p95.
+            below = [m - points[x]["time_min_ms"] for m, x in zip(medians, xs_s)]
+            above = [points[x]["time_max_ms"] - m for m, x in zip(medians, xs_s)]
+            color = STRATEGY_COLORS.get(strategy)
+            ax_t.errorbar(pos, medians, yerr=[below, above],
+                          marker="o", capsize=3, label=strategy, color=color)
+            ax_b.plot(pos, [points[x]["total_mean_kb"] for x in xs_s], marker="o", label=strategy, color=color)
 
-        for ax, title in ((ax_t, "Sync time, mean ± SD (ms)"), (ax_b, "Data sent + received (KB)")):
+        for ax, title in ((ax_t, "Sync time, median and range (ms)"), (ax_b, "Data sent + received (KB)")):
             ax.set_xlabel(axis_title)
             ax.set_title(title)
             ax.grid(alpha=0.3)
