@@ -45,6 +45,59 @@ runs in between. Build the app in profile mode (`flutter run --profile`) for tim
 tester screen and paste into `experiments/data/<name>.csv` (or pull the file after reinstalling as debug: the
 log stays only if the app is not uninstalled).
 
+## Running E1–E3 on one Windows PC
+
+Everything on one machine: the .NET API, SQL Server, Toxiproxy and the Android emulator.
+Nothing but Toxiproxy sits between the app and the API, so the timings are clean.
+Use the final app (`main` after all PRs are merged). Synthetic data only.
+
+**Once (about 15 min)**
+
+1. Install Toxiproxy: download `toxiproxy-server-windows-amd64.exe` from the Shopify/toxiproxy
+   GitHub releases page into a folder of your choice (e.g. `C:\tools`), and start it in its own terminal:
+   `C:\tools\toxiproxy-server-windows-amd64.exe` (it listens on port 8474; leave it open).
+2. Start the API in Development mode on port 5000 and check `http://localhost:5000/api/health`.
+3. From the repo root, put Toxiproxy in front of the API:
+   `py experiments\scripts\network_profile.py setup --upstream localhost:5000`
+4. Start the app in profile mode (timings; debug builds are slower):
+   `cd mobile_app` then `flutter run --profile -d emulator-5554`
+5. In the app: sign in as the PHM (`0700000002`, code `000000`, set a PIN). Long-press the
+   **Sync** title → Tester settings → Server address `http://10.0.2.2:8666` → **Use this server**.
+
+**One configuration** (example: 500 records, S2). Every configuration starts from the same state:
+
+| Step | Where | Do |
+|---|---|---|
+| 1 | Terminal | `py experiments\scripts\server_admin.py reset --keep-log` |
+| 2 | Terminal | `py experiments\scripts\network_profile.py set none` |
+| 3 | Tester | Network **direct** → **Empty phone** → **Add 500** |
+| 4 | Sync tab | Strategy **S3**, **Send now** once (baseline, not measured) |
+| 5 | Terminal | `py experiments\scripts\network_profile.py set 4G` |
+| 6 | Tester | Network **4G**, strategy **S2**, experiment name **E1**, records changed **10 %**, runs **5** → **Run** |
+
+Labels come out as `E1-n500-c10-S2-4G-r1` … `r5`.
+
+**All configurations**
+
+| Exp | Records | Changed | Network | Strategies |
+|---|---|---|---|---|
+| E1 | 50, 500, 5000 | 10 % | 4G | S1, S2, S3 |
+| E2 | 1000 | 1 %, 10 %, 50 % | 4G | S1, S2, S3 |
+| E3 | 1000 | 10 % | 4G, 3G, 2G | S1, S2, S3 |
+
+That is 27 configurations × 5 runs. Set the experiment name (E1 / E2 / E3) before each block;
+for E3 set the same profile in step 5 and step 6. Do the 5000-record and 2G runs last (slowest).
+
+**Save the results**
+
+1. After each experiment: Tester → **Copy results (CSV)**, paste into Notepad, save as
+   `experiments\data\e1_data_volume.csv` (then `e2_amount_changed.csv`, `e3_network.csv`),
+   then **Clear results** before the next experiment. The emulator shares its clipboard with Windows.
+2. Server log: `py experiments\scripts\server_admin.py csv --out experiments\data\e1_e3_server_log.csv`
+3. Write down the PC's CPU, RAM and the emulator image for the report's test bed.
+4. Commit the CSVs on a branch (`exp: E1–E3 raw results`) and open a PR; Madhawie runs
+   `analyse.py` and writes the results and analysis.
+
 ## Summarising the results
 
 `scripts/analyse.py` groups the labelled syncs of one or more CSVs by configuration
