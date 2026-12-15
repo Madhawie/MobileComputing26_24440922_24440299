@@ -131,6 +131,11 @@ class AppLocalizationsSi extends AppLocalizations {
       'මෙම අංකය කාර්ය මණ්ඩල ගිණුමකට අයත්ය. ආපසු ගොස් PHM හෝ සෞ.වෛ.නි. කාර්යාලය තෝරන්න.';
 
   @override
+  String otherUserUnsent(int count) {
+    return 'මෙම දුරකථනයේ පෙර පරිශීලකයාගේ යවා නැති වෙනස්කම් $countක් තවමත් ඇත. පළමුව ඔවුන් ඇතුළු වී ඒවා යැවිය යුතුය.';
+  }
+
+  @override
   String get wrongRoleStaff =>
       'මෙම අංකය මවකට අයත්ය. ආපසු ගොස් \"මම මවක්\" තෝරන්න.';
 

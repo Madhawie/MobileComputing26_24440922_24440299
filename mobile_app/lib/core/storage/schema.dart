@@ -45,6 +45,10 @@ class MetaKeys {
   /// `cursor` from the last pull (api.md section 5). Missing = never pulled.
   static const pullCursor = 'pull_cursor';
 
+  /// User id of whoever the records on this phone belong to (the last
+  /// sign-in). Another user signing in clears them first.
+  static const dataOwner = 'data_owner';
+
   /// Time of the last successful sync, for the sync screen.
   static const lastSyncAt = 'last_sync_at';
 

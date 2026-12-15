@@ -23,7 +23,7 @@ Future<void> main() async {
 
   late final AuthController auth;
   final api = ApiClient(baseUrl: baseUrl, tokenProvider: () => auth.session?.accessToken);
-  auth = AuthController(store: store, secure: DeviceSecureStore(), api: api);
+  auth = AuthController(store: store, secure: DeviceSecureStore(), api: api, localData: store);
   await auth.load();
   api.onTokenExpired = auth.refreshSession; // 12 h token ran out → refresh once
 

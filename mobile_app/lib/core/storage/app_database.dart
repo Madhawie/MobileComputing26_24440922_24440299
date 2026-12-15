@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import 'local_user_data.dart';
 import 'meta_store.dart';
 import 'schema.dart';
 
@@ -9,7 +10,7 @@ import 'schema.dart';
 ///
 /// All reads in the app are local (offline-first); repositories (Day 6)
 /// use [db] to read and write records and the outbox.
-class AppDatabase implements MetaStore {
+class AppDatabase implements MetaStore, LocalUserData {
   AppDatabase._(this.db);
 
   /// File name inside the app's private database folder. Never committed.
@@ -101,6 +102,19 @@ class AppDatabase implements MetaStore {
   /// Keeps the device id and the sync log (the results).
   Future<void> resetForExperiment() => db.transaction((txn) async {
         for (final t in [...Tables.byEntity.values, Tables.outbox]) {
+          await txn.delete(t);
+        }
+        await txn.delete(Tables.meta, where: 'key IN (?, ?)',
+            whereArgs: [MetaKeys.pullCursor, MetaKeys.lastSyncAt]);
+      });
+
+  @override
+  Future<int> unsentCount() async =>
+      Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM ${Tables.outbox}')) ?? 0;
+
+  @override
+  Future<void> clearRecords() => db.transaction((txn) async {
+        for (final t in [...Tables.byEntity.values, Tables.outbox, Tables.conflicts]) {
           await txn.delete(t);
         }
         await txn.delete(Tables.meta, where: 'key IN (?, ?)',

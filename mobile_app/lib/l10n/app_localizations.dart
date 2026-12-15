@@ -310,6 +310,12 @@ abstract class AppLocalizations {
   /// **'This number belongs to a staff account. Go back and choose midwife or MOH office.'**
   String get wrongRoleMother;
 
+  /// No description provided for @otherUserUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone still has {count} unsent changes from the last user. They must sign in and send them first.'**
+  String otherUserUnsent(int count);
+
   /// No description provided for @wrongRoleStaff.
   ///
   /// In en, this message translates to:
