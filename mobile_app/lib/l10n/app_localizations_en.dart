@@ -178,6 +178,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signOut => 'Sign out';
 
   @override
+  String signOutUnsent(int count) {
+    return '$count changes are not sent yet. They stay on this phone and are sent after you sign in again.';
+  }
+
+  @override
   String helloName(String name) {
     return 'Hello, $name';
   }

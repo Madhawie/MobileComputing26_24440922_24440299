@@ -382,6 +382,12 @@ abstract class AppLocalizations {
   /// **'Sign out'**
   String get signOut;
 
+  /// No description provided for @signOutUnsent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} changes are not sent yet. They stay on this phone and are sent after you sign in again.'**
+  String signOutUnsent(int count);
+
   /// No description provided for @helloName.
   ///
   /// In en, this message translates to:

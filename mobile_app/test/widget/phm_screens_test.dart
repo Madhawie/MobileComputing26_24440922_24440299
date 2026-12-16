@@ -8,7 +8,7 @@ import '../helpers/test_app.dart';
 
 /// PHM screens through the real app and router, signed in as the test PHM.
 void main() {
-  Future<void> signedInPhm(WidgetTester tester) async {
+  Future<AuthController> signedInPhm(WidgetTester tester) async {
     final auth = makeAuth();
     await auth.setLanguage(AppLanguage.english);
     auth.choosePath(SignInPath.staff);
@@ -17,7 +17,39 @@ void main() {
     await auth.setPin('1357');
     await tester.pumpWidget(testApp(auth, await openTestRepos(tester)));
     await settleDb(tester);
+    return auth;
   }
+
+  testWidgets('sign out with nothing unsent: no question asked', (tester) async {
+    final auth = await signedInPhm(tester);
+    await tester.tap(find.byTooltip('Sign out'));
+    await settleDb(tester);
+    expect(auth.session, isNull);
+    expect(find.text('Hello, Test PHM'), findsNothing);
+  });
+
+  testWidgets('sign out with unsent changes: warns, Cancel keeps her signed in', (tester) async {
+    final auth = await signedInPhm(tester);
+    await tester.tap(find.text('Register'));
+    await settleDb(tester);
+    await tester.tap(find.text('Load sample data (testing only)'));
+    await settleDb(tester);
+    await tester.tap(find.text('Today'));
+    await settleDb(tester);
+
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('17 changes are not sent yet'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(auth.session, isNotNull);
+
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await settleDb(tester);
+    expect(auth.session, isNull);
+  });
 
   testWidgets('empty area: Today says nothing due; register offers sample data', (tester) async {
     await signedInPhm(tester);

@@ -178,6 +178,11 @@ class AppLocalizationsSi extends AppLocalizations {
   String get signOut => 'ඉවත් වන්න';
 
   @override
+  String signOutUnsent(int count) {
+    return 'යවා නැති වෙනස්කම් $countක් ඇත. ඒවා මෙම දුරකථනයේ රැඳී, ඔබ නැවත ඇතුළු වූ පසු යවනු ලැබේ.';
+  }
+
+  @override
   String helloName(String name) {
     return 'ආයුබෝවන්, $name';
   }

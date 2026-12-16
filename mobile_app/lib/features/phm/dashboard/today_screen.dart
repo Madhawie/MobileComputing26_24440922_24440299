@@ -30,7 +30,18 @@ class TodayScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           children: [
-            Text(DateFormat.MMMMEEEEd(locale).format(vm.today), style: Theme.of(context).textTheme.bodySmall),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(DateFormat.MMMMEEEEd(locale).format(vm.today), style: Theme.of(context).textTheme.bodySmall),
+                ),
+                IconButton(
+                  tooltip: t.signOut,
+                  icon: const Icon(Icons.logout_rounded),
+                  onPressed: () => _signOut(context, vm.pending),
+                ),
+              ],
+            ),
             Text(t.helloName(user?.name ?? ''), style: Theme.of(context).textTheme.headlineMedium),
             if (user?.areaId != null) Text(user!.areaId!, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 16),
@@ -102,6 +113,28 @@ class TodayScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Signing out removes only the sign-in and PIN; records and the outbox stay
+  /// on the phone. With unsent changes the PHM is told so before she leaves.
+  Future<void> _signOut(BuildContext context, int pending) async {
+    final t = AppLocalizations.of(context);
+    final auth = context.read<AuthController>();
+    if (pending > 0) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(t.signOut),
+          content: Text(t.signOutUnsent(pending)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(t.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(t.signOut)),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await auth.signOut();
   }
 }
 

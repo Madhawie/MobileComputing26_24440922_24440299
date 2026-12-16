@@ -182,6 +182,11 @@ class AppLocalizationsTa extends AppLocalizations {
   String get signOut => 'வெளியேறு';
 
   @override
+  String signOutUnsent(int count) {
+    return 'அனுப்பப்படாத $count மாற்றங்கள் உள்ளன. அவை இந்தத் தொலைபேசியில் இருக்கும்; மீண்டும் உள்நுழைந்த பின் அனுப்பப்படும்.';
+  }
+
+  @override
   String helloName(String name) {
     return 'வணக்கம், $name';
   }

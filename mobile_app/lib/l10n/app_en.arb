@@ -70,6 +70,14 @@
   "pinLockedOut": "Too many wrong tries. Sign in again with an SMS code.",
   "forgotPin": "Forgot PIN? Sign in with SMS",
   "signOut": "Sign out",
+  "signOutUnsent": "{count} changes are not sent yet. They stay on this phone and are sent after you sign in again.",
+  "@signOutUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "helloName": "Hello, {name}",
   "@helloName": {
     "placeholders": {
