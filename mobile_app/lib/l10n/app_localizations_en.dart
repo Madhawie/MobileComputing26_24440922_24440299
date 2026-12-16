@@ -137,6 +137,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'This number belongs to a staff account. Go back and choose midwife or MOH office.';
 
   @override
+  String otherUserUnsent(int count) {
+    return 'This phone still has $count unsent changes from the last user. They must sign in and send them first.';
+  }
+
+  @override
   String get wrongRoleStaff =>
       'This number belongs to a mother. Go back and choose \"I am a mother\".';
 

@@ -7,6 +7,7 @@ import '../constants/user_role.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import '../network/api_models.dart';
+import '../storage/local_user_data.dart';
 import '../storage/meta_store.dart';
 import '../storage/schema.dart';
 import 'pin_hasher.dart';
@@ -40,6 +41,14 @@ class RoleMismatch implements Exception {
   final UserRole actualRole;
 }
 
+/// Someone else signed in while the last user's changes are still unsent.
+/// Those must never be lost, so the sign-in is refused until the last user
+/// signs in and sends them.
+class OtherUserUnsent implements Exception {
+  const OtherUserUnsent(this.count);
+  final int count;
+}
+
 /// Everything the app knows about who is using it. The router listens to
 /// this and moves between screens when it changes (see app/router.dart).
 ///
@@ -53,6 +62,7 @@ class AuthController extends ChangeNotifier {
     required this.store,
     required this.secure,
     required this.api,
+    this.localData,
     this.pinHasher = const PinHasher(),
   });
 
@@ -60,6 +70,9 @@ class AuthController extends ChangeNotifier {
   final MetaStore store;
   final SecureStore secure;
   final ApiClient api;
+
+  /// Records on the phone; cleared when a different user signs in.
+  final LocalUserData? localData;
   final PinHasher pinHasher;
 
   static const maxPinTries = 5;
@@ -104,6 +117,10 @@ class AuthController extends ChangeNotifier {
     final saved = await secure.read(_kSession);
     if (saved != null) {
       _session = AuthSession.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+      // Phones from before data_owner existed: the signed-in user owns the records.
+      if (await store.getMeta(MetaKeys.dataOwner) == null) {
+        await store.setMeta(MetaKeys.dataOwner, _session!.user.id);
+      }
     }
     _hasPin = await secure.read(_kPinHash) != null;
     _unlocked = false;
@@ -147,6 +164,7 @@ class AuthController extends ChangeNotifier {
     if (actual == null) throw HttpFailure(403, 'FORBIDDEN', 'Unknown role ${session.user.role}');
     final wantedStaff = _path == SignInPath.staff;
     if (wantedStaff != (actual != UserRole.mother)) throw RoleMismatch(actual);
+    await _takeOverLocalData(session.user.id);
 
     await secure.write(_kSession, jsonEncode(session.toJson()));
     _session = session;
@@ -157,6 +175,23 @@ class AuthController extends ChangeNotifier {
     _hasPin = false;
     _unlocked = actual == UserRole.mother;
     notifyListeners();
+  }
+
+  /// The records on the phone belong to the last user who signed in. When a
+  /// different user signs in, they are removed first: a mother must not have
+  /// a PHM's whole area on her phone, and the new user's first pull must start
+  /// from 0, not from the last user's cursor (or older records are missed).
+  /// Unsent changes are never thrown away: then the sign-in is refused.
+  Future<void> _takeOverLocalData(String userId) async {
+    final data = localData;
+    if (data == null) return;
+    final owner = await store.getMeta(MetaKeys.dataOwner);
+    if (owner != null && owner != userId) {
+      final unsent = await data.unsentCount();
+      if (unsent > 0) throw OtherUserUnsent(unsent);
+      await data.clearRecords();
+    }
+    await store.setMeta(MetaKeys.dataOwner, userId);
   }
 
   /// Staff: save a new 4-digit PIN (hash only) and open the app.

@@ -9,6 +9,7 @@ String signInMessage(Object error, AppLocalizations t, SignInPath? path) => swit
         path == SignInPath.staff ? t.phoneNotRegisteredStaff : t.phoneNotRegisteredMother,
       HttpFailure(status: 400 || 401) => t.wrongCode,
       HttpFailure(retryable: true) => t.noSignal,
+      OtherUserUnsent(:final count) => t.otherUserUnsent(count),
       RoleMismatch() => path == SignInPath.staff ? t.wrongRoleStaff : t.wrongRoleMother,
       _ => t.somethingWrong,
     };

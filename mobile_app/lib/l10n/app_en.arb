@@ -52,6 +52,14 @@
   "resendCode": "Send the code again",
   "wrongCode": "That code is not right. Check the SMS and try again.",
   "wrongRoleMother": "This number belongs to a staff account. Go back and choose midwife or MOH office.",
+  "otherUserUnsent": "This phone still has {count} unsent changes from the last user. They must sign in and send them first.",
+  "@otherUserUnsent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wrongRoleStaff": "This number belongs to a mother. Go back and choose \"I am a mother\".",
   "setPinTitle": "Choose a 4-digit PIN",
   "setPinHelp": "You will use it to open the app on this phone, even with no signal.",
