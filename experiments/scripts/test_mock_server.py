@@ -155,6 +155,53 @@ class MockServerTest(unittest.TestCase):
         self.assertTrue(tomb["deleted"])
         self.assertEqual(self.pull(rest["cursor"])["changes"], [])
 
+    # ------------------------------------------------------- mothers
+
+    def sign_in(self, phone):
+        status, otp, _ = self.call("POST", "/api/auth/otp/request", {"phone": phone})
+        self.assertEqual(status, 202, otp)
+        return self.call("POST", "/api/auth/otp/verify",
+                         {"otpRequestId": otp["otpRequestId"], "code": "000000", "deviceId": "t"})[1]
+
+    def family(self):
+        """Two synthetic mothers; the first has a child with one weighing."""
+        m1 = dict(mother("m-a", "Test Mother A"), phone="0700000101")
+        m2 = dict(mother("m-b", "Test Mother B"), phone="+94700000102")
+        child = {"id": "c-a", "version": 1, "updatedAt": "2026-11-23T10:00:00.000Z", "deviceId": "phone-a",
+                 "deleted": False, "motherId": "m-a", "name": "Test Child", "sex": "girl",
+                 "dateOfBirth": "2025-06-01", "birthWeight": 3.1}
+        weigh = {"id": "g-a", "version": 1, "updatedAt": "2026-11-23T10:00:00.000Z", "deviceId": "phone-a",
+                 "deleted": False, "childId": "c-a", "measuredOn": "2026-11-20", "weightKg": 8.4, "heightCm": 70}
+        self.push([change(m1, 0), change(m2, 0),
+                   dict(change(child, 0), entity="child"), dict(change(weigh, 0), entity="growthMeasurement")])
+
+    def test_mother_can_sign_in_after_her_record_is_synced(self):
+        self.assertEqual(self.call("POST", "/api/auth/otp/request", {"phone": "+94700000101"})[0], 404)
+        self.family()
+        session = self.sign_in("070 000 0101")  # any spelling of her number works
+        self.assertEqual(session["user"]["role"], "mother")
+        self.assertEqual(session["user"]["motherId"], "m-a")
+        self.assertEqual(session["user"]["name"], "Test Mother A")
+        self.assertEqual(session["user"]["mohId"], "glg")
+
+    def test_mother_pulls_only_her_own_records(self):
+        self.family()
+        token = self.sign_in("+94700000101")["accessToken"]
+        body = self.call("GET", "/api/sync/pull?since=0", token=token)[1]
+        got = sorted((c["entity"], c["record"]["id"]) for c in body["changes"])
+        self.assertEqual(got, [("child", "c-a"), ("growthMeasurement", "g-a"), ("mother", "m-a")])
+
+    def test_mother_cannot_push(self):
+        self.family()
+        token = self.sign_in("+94700000101")["accessToken"]
+        status, body, _ = self.call("POST", "/api/sync/push",
+                                    {"deviceId": "x", "strategy": "S3", "batchId": op(),
+                                     "changes": [change(mother("m-a"), 1)]}, token)
+        self.assertEqual((status, body["code"]), (403, "FORBIDDEN"))
+
+    def test_staff_number_never_becomes_a_mother(self):
+        self.push([change(dict(mother("m-x"), phone="+94700000002"), 0)])
+        self.assertEqual(self.sign_in("+94700000002")["user"]["role"], "phm")
 
 if __name__ == "__main__":
     unittest.main()

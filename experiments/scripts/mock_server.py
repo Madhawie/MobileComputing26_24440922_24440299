@@ -22,6 +22,10 @@ Mock only (experiments):
     POST /mock/reset             empty all data
     GET  /mock/stats             counts, conflicts, processed operations
 
+Sign-in: the four dev staff numbers below, plus any mother whose record has
+been pushed (her account is made from her phone number, as in the .NET API).
+A mother pulls only her own records and cannot push.
+
 Synthetic data only. Never load real patient data into this server.
 """
 import argparse
@@ -48,6 +52,16 @@ DEV_USERS = {
 DEV_OTP_CODE = "000000"
 
 
+def normalize_phone(phone: str) -> str:
+    """0771234567, 94771234567 and +94 77 123 4567 all become +94771234567."""
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if digits.startswith("94"):
+        return "+" + digits
+    if digits.startswith("0"):
+        return "+94" + digits[1:]
+    return "+" + digits if digits else ""
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
@@ -70,6 +84,25 @@ class Store:
         self.conflicts: List[Dict[str, Any]] = []
         self.otps: Dict[str, str] = {}  # otpRequestId -> phone
         self.refresh_tokens: Dict[str, str] = {}  # refreshToken -> phone
+        # phone -> mother account, made when her record first arrives (like the .NET PushService)
+        self.mother_users: Dict[str, Dict[str, Any]] = {}
+
+    def user(self, phone: str) -> Optional[Dict[str, Any]]:
+        return DEV_USERS.get(phone) or self.mother_users.get(phone)
+
+    def _ensure_mother_login(self, record: Dict[str, Any]) -> None:
+        """Gives a mother a sign-in (role "mother") for her own phone number.
+        A number that already belongs to staff or another mother is left alone."""
+        phone = normalize_phone(record.get("phone", ""))
+        if len(phone) < 10 or record.get("deleted") or phone in DEV_USERS:
+            return
+        account = self.mother_users.get(phone)
+        if account is None:
+            area = record.get("areaId") or ""
+            self.mother_users[phone] = {"role": "mother", "name": record.get("fullName", ""),
+                                        "areaId": area, "motherId": record["id"]}
+        elif account["motherId"] == record["id"]:
+            account["name"] = record.get("fullName", account["name"])  # PHM corrected the name
 
     # ------------------------------------------------------------- push
 
@@ -180,6 +213,8 @@ class Store:
         record = dict(record, version=new_version)
         self.change_seq += 1
         self.records[key] = {"record": record, "seq": self.change_seq}
+        if key[0] == "mother":
+            self._ensure_mother_login(record)
         self.history.setdefault(key, []).append({
             "version": new_version, "changedFields": list(changed),
             "updatedAt": record.get("updatedAt", ""), "deleted": bool(record.get("deleted")),
@@ -188,8 +223,22 @@ class Store:
 
     # ------------------------------------------------------------- pull
 
-    def pull(self, since: int, limit: int) -> Dict[str, Any]:
-        newer = sorted((v["seq"], k, v["record"]) for k, v in self.records.items() if v["seq"] > since)
+    def _belongs_to(self, key, record, mother_id: str, child_ids) -> bool:
+        entity = key[0]
+        if entity == "mother":
+            return record["id"] == mother_id
+        if entity in ("maternalVisit", "child"):
+            return record.get("motherId") == mother_id
+        return record.get("childId") in child_ids  # growthMeasurement, vaccination
+
+    def pull(self, since: int, limit: int, mother_id: Optional[str] = None) -> Dict[str, Any]:
+        """All records for staff; for a mother only her own record, visits, children
+        and their weighings and vaccines (like the .NET PullService)."""
+        items = self.records.items()
+        if mother_id is not None:
+            child_ids = {k[1] for k, v in items if k[0] == "child" and v["record"].get("motherId") == mother_id}
+            items = [(k, v) for k, v in items if self._belongs_to(k, v["record"], mother_id, child_ids)]
+        newer = sorted((v["seq"], k, v["record"]) for k, v in items if v["seq"] > since)
         page = newer[:limit]
         return {
             "changes": [{"entity": k[0], "record": rec} for _, k, rec in page],
@@ -237,8 +286,15 @@ class Handler(BaseHTTPRequestHandler):
     def _authorised(self) -> bool:
         if not self.require_auth:
             return True
-        token = (self.headers.get("Authorization") or "").replace("Bearer ", "", 1)
-        return token.startswith("mock-")
+        return self._token().startswith("mock-")
+
+    def _token(self) -> str:
+        return (self.headers.get("Authorization") or "").replace("Bearer ", "", 1)
+
+    def _mother_id(self) -> Optional[str]:
+        """The mother's record id if a mother is calling, else None (staff)."""
+        token = self._token()
+        return token[len("mock-mother-"):] if token.startswith("mock-mother-") else None
 
     def log_message(self, fmt: str, *args: Any) -> None:  # quieter console
         print("[mock] %s %s" % (self.address_string(), fmt % args))
@@ -265,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._problem(400, "VALIDATION_FAILED", "since and limit must be numbers", started)
             with STORE.lock:
-                return self._send(200, STORE.pull(since, limit), started)
+                return self._send(200, STORE.pull(since, limit, self._mother_id()), started)
         return self._problem(404, "NOT_FOUND", "No such endpoint", started)
 
     def do_POST(self) -> None:
@@ -284,8 +340,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"status": "reset"}, started)
 
             if path == "/api/auth/otp/request":
-                phone = body.get("phone", "")
-                if phone not in DEV_USERS:
+                phone = normalize_phone(body.get("phone", ""))
+                if STORE.user(phone) is None:
                     return self._problem(404, "PHONE_NOT_REGISTERED", "Ask your midwife to add this number", started)
                 otp_id = str(uuid.uuid4())
                 STORE.otps[otp_id] = phone
@@ -308,6 +364,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/sync/push":
                 if not self._authorised():
                     return self._problem(401, "UNAUTHORIZED", "Sign in first", started)
+                if self._mother_id() is not None:
+                    return self._problem(403, "FORBIDDEN", "Mothers can view records but not change them", started)
                 if len(body.get("changes", [])) > MAX_PUSH_CHANGES:
                     return self._problem(413, "BATCH_TOO_LARGE", "At most 200 changes per push", started)
                 return self._send(200, STORE.push(body), started)
@@ -316,16 +374,20 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _session(phone: str) -> Dict[str, Any]:
-        user = DEV_USERS[phone]
+        user = STORE.user(phone)
         user_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "littlebloom-mock/" + phone))
         refresh = "r-" + str(uuid.uuid4())
         STORE.refresh_tokens[refresh] = phone
+        mother_id = user.get("motherId")
+        area = user["areaId"]
         return {
-            "accessToken": "mock-" + user_id,
+            # A mother's token carries her record id, so pull can show her only her own records.
+            "accessToken": "mock-mother-" + mother_id if mother_id else "mock-" + user_id,
             "expiresIn": 43200,
             "refreshToken": refresh,
             "user": {"id": user_id, "role": user["role"], "name": user["name"],
-                     "areaId": user["areaId"], "mohId": "glg", "motherId": None},
+                     "areaId": area, "mohId": area.split("-")[0] if area else "glg",
+                     "motherId": mother_id},
         }
 
 

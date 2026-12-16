@@ -56,6 +56,11 @@ Staff sign in with a phone number and a one-time code. On the mock server and on
 in Development mode the code is always `000000`; `+94700000002` is the dev PHM. All people and
 records are synthetic; never enter real patient data.
 
+A mother can sign in once a PHM has added her and her record has synced: the server (mock and
+.NET) then makes her account from her phone number. To try it, as the PHM add a mother with a test
+number such as `0700000101`, tap **Send now**, sign out (icon on Today), choose *I'm a mother*
+and use that number with code `000000`. She sees only her own records and cannot change them.
+
 ### Tester screen (experiments)
 
 Long-press the **Sync** title on the PHM Sync tab. It adds synthetic records, edits a chosen
