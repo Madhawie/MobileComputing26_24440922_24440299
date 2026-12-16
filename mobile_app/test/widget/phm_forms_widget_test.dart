@@ -51,7 +51,7 @@ void main() {
       await tester.tap(find.text('Add mother'));
       await settleDb(tester);
       await type(tester, 'Full name', 'Test New Mother');
-      await type(tester, 'Your mobile number', '070 000 0160');
+      await type(tester, 'Mother’s mobile number', '070 000 0160');
       await type(tester, 'Age', '24');
       await type(tester, 'Address', 'Test Road');
       await type(tester, 'Weeks pregnant', '18');

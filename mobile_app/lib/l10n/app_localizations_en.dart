@@ -88,6 +88,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get yourMobileNumber => 'Your mobile number';
 
   @override
+  String get motherMobileNumber => 'Mother’s mobile number';
+
+  @override
+  String get mobileNumber => 'Mobile number';
+
+  @override
   String get sendCode => 'Send code';
 
   @override

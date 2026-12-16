@@ -238,6 +238,18 @@ abstract class AppLocalizations {
   /// **'Your mobile number'**
   String get yourMobileNumber;
 
+  /// No description provided for @motherMobileNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Mother’s mobile number'**
+  String get motherMobileNumber;
+
+  /// No description provided for @mobileNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get mobileNumber;
+
   /// No description provided for @sendCode.
   ///
   /// In en, this message translates to:

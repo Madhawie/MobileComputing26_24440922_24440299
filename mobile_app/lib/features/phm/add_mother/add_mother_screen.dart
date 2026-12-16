@@ -115,7 +115,7 @@ class _AddMotherScreenState extends State<AddMotherScreen> {
       fields: [
         LabeledField(label: t.fullName, controller: _name, validator: rules.required),
         LabeledField(
-          label: t.yourMobileNumber,
+          label: t.motherMobileNumber,
           controller: _phone,
           prefixText: '+94 ',
           hint: '76 482 3310',

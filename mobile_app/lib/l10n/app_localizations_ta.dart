@@ -90,6 +90,12 @@ class AppLocalizationsTa extends AppLocalizations {
   String get yourMobileNumber => 'உங்கள் கைபேசி இலக்கம்';
 
   @override
+  String get motherMobileNumber => 'தாயின் கைபேசி இலக்கம்';
+
+  @override
+  String get mobileNumber => 'கைபேசி இலக்கம்';
+
+  @override
   String get sendCode => 'குறியீட்டை அனுப்பு';
 
   @override

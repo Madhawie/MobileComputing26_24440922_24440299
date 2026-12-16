@@ -88,11 +88,17 @@ class AppLocalizationsSi extends AppLocalizations {
   String get yourMobileNumber => 'ඔබේ ජංගම දුරකථන අංකය';
 
   @override
+  String get motherMobileNumber => 'මවගේ ජංගම දුරකථන අංකය';
+
+  @override
+  String get mobileNumber => 'ජංගම දුරකථන අංකය';
+
+  @override
   String get sendCode => 'කේතය යවන්න';
 
   @override
   String get invalidPhone =>
-      'ශ්‍රී ලංකා ජංගම අංකයක් ඇතුළත් කරන්න, උදා. 076 482 3310';
+      'ශ්‍රී ලංකා ජංගම දුරකථන අංකයක් ඇතුළත් කරන්න, උදා. 076 482 3310';
 
   @override
   String get phoneNotRegisteredMother =>
@@ -192,7 +198,7 @@ class AppLocalizationsSi extends AppLocalizations {
   String get childrenTab => 'දරුවන්';
 
   @override
-  String get searchHint => 'නම හෝ ජංගම අංකය';
+  String get searchHint => 'නම හෝ ජංගම දුරකථන අංකය';
 
   @override
   String get visitsDue => 'නියමිත ගර්භණී සායන/නිවාස සංචාර';
@@ -363,7 +369,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get phoneAlreadyRegistered =>
-      'මෙම ජංගම අංකය දැනටමත් ලියාපදිංචි කර ඇත.';
+      'මෙම ජංගම දුරකථන අංකය දැනටමත් ලියාපදිංචි කර ඇත.';
 
   @override
   String get requiredField => 'කරුණාකර මෙය පුරවන්න';
@@ -934,7 +940,7 @@ class AppLocalizationsSi extends AppLocalizations {
       'කාර්ය මණ්ඩල ගිණුම් සේවාදායකයේ ඇත. සංඥා ඇති විට නැවත උත්සාහ කරන්න.';
 
   @override
-  String get phoneHasAccount => 'මෙම ජංගම අංකයට දැනටමත් ගිණුමක් ඇත.';
+  String get phoneHasAccount => 'මෙම ජංගම දුරකථන අංකයට දැනටමත් ගිණුමක් ඇත.';
 
   @override
   String get accountCreated => 'ගිණුම සාදන ලදී. දැන් ඔවුන්ට පිවිසිය හැක.';

@@ -111,7 +111,7 @@ void main() {
     await tester.tap(find.text('Add staff account'));
     await settleDb(tester);
     await type(tester, 'Full name', 'Test PHM West');
-    await type(tester, 'Your mobile number', '71 000 0088');
+    await type(tester, 'Mobile number', '71 000 0088');
     await tester.ensureVisible(find.widgetWithText(ActionChip, 'glg-west'));
     await tester.pump();
     await tester.tap(find.widgetWithText(ActionChip, 'glg-west'));

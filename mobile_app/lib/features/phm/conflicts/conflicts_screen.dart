@@ -134,7 +134,7 @@ class _FieldRow extends StatelessWidget {
 /// Field names in the user's language where the forms already have them.
 String _fieldLabel(AppLocalizations t, String field) => switch (field) {
       'fullName' => t.fullName,
-      'phone' => t.yourMobileNumber,
+      'phone' => t.motherMobileNumber,
       'age' => t.ageLabel,
       'address' => t.addressLabel,
       'gestationWeeks' => t.weeksPregnant,

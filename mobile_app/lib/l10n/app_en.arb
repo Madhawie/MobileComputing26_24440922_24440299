@@ -31,6 +31,8 @@
   "welcome": "Welcome to Little Bloom",
   "welcomeHint": "Health records for mothers and children",
   "yourMobileNumber": "Your mobile number",
+  "motherMobileNumber": "Mother’s mobile number",
+  "mobileNumber": "Mobile number",
   "sendCode": "Send code",
   "invalidPhone": "Enter a Sri Lankan mobile number, e.g. 076 482 3310",
   "phoneNotRegisteredMother": "This number is not registered. Ask your midwife (PHM) to add it.",

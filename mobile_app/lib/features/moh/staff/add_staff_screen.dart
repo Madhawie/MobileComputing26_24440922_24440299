@@ -86,7 +86,7 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
         if (_role == 'supervisor') Text(t.supervisorHelp, style: Theme.of(context).textTheme.bodySmall),
         LabeledField(label: t.fullName, controller: _name, validator: rules.required),
         LabeledField(
-          label: t.yourMobileNumber,
+          label: t.mobileNumber,
           controller: _phone,
           prefixText: '+94 ',
           hint: '71 555 0192',
