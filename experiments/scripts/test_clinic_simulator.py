@@ -89,5 +89,41 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(err.status, 409)
 
 
+class PairModeTests(unittest.TestCase):
+    """Two-device E5: counting which edit survived (synthetic records only)."""
+
+    def setUp(self):
+        rng = random.Random(1)
+        self.rec = growth("g-1", weight=7.0)
+        self.clinic = [sim.build_change(self.rec, "growthMeasurement", "weightKg", rng, 1, utc_now_iso())]
+
+    def test_other_field_differs(self):
+        self.assertEqual(sim.other_field("growthMeasurement", "weightKg"), "heightCm")
+        with self.assertRaises(ValueError):
+            sim.other_field("vaccination", "batchNo")
+
+    def test_delete_keeps_the_base_version(self):
+        d = sim.build_delete(self.rec, "growthMeasurement", utc_now_iso(), "sim-phm-01")
+        self.assertEqual((d["op"], d["baseVersion"], d["data"]["deleted"]), ("delete", 3, True))
+
+    def test_last_upload_wins_is_a_silent_overwrite(self):
+        phm = [sim.build_change(self.rec, "growthMeasurement", "heightCm", random.Random(2), 9, utc_now_iso())]
+        final = {"g-1": dict(phm[0]["data"])}  # the PHM's whole record replaced the clinic's
+        out = sim.count_outcomes("diff", self.clinic, phm, [{"recordId": "g-1", "status": "applied"}], final)
+        self.assertEqual((out["edits_kept"], out["silent_overwrites"], out["conflicts_detected"]), (1, 1, 0))
+
+    def test_merge_keeps_both_edits(self):
+        phm = [sim.build_change(self.rec, "growthMeasurement", "heightCm", random.Random(2), 9, utc_now_iso())]
+        final = {"g-1": dict(phm[0]["data"], weightKg=self.clinic[0]["data"]["weightKg"])}
+        out = sim.count_outcomes("diff", self.clinic, phm, [{"recordId": "g-1", "status": "conflictMerged"}], final)
+        self.assertEqual((out["edits_kept"], out["silent_overwrites"], out["conflicts_detected"]), (2, 0, 1))
+
+    def test_flagged_delete_is_not_silent(self):
+        phm = [sim.build_delete(self.rec, "growthMeasurement", utc_now_iso(), "sim-phm-01")]
+        final = {"g-1": dict(self.clinic[0]["data"])}  # update kept, record not deleted
+        out = sim.count_outcomes("delete", self.clinic, phm, [{"recordId": "g-1", "status": "conflictFlagged"}], final)
+        self.assertEqual((out["edits_kept"], out["flagged_overwrites"], out["silent_overwrites"]), (1, 1, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

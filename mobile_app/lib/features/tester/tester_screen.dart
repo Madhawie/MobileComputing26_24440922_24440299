@@ -135,10 +135,21 @@ class _TesterScreenState extends State<TesterScreen> {
                   const SizedBox(height: 8),
                   const Text('Records changed before each run'),
                   const SizedBox(height: 6),
+                  // Positive = percent; negative = a fixed number of records (E1).
                   ChoiceToggle<int>(
-                    options: [for (final p in const [1, 10, 50]) ChoiceOption(p, '$p %')],
-                    selected: vm.changedPercent,
-                    onChanged: (p) => setState(() => vm.changedPercent = p),
+                    options: [
+                      for (final p in const [1, 10, 50]) ChoiceOption(p, '$p %'),
+                      const ChoiceOption(-10, '10 records'),
+                    ],
+                    selected: vm.changedCount != null ? -vm.changedCount! : vm.changedPercent,
+                    onChanged: (v) => setState(() {
+                      if (v < 0) {
+                        vm.changedCount = -v;
+                      } else {
+                        vm.changedCount = null;
+                        vm.changedPercent = v;
+                      }
+                    }),
                   ),
                   const SizedBox(height: 8),
                   const Text('Number of runs'),

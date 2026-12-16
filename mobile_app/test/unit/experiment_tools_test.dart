@@ -146,6 +146,21 @@ void main() {
       expect(engine.overlap, 50); // normal syncs keep the safety overlap
     });
 
+    test('fixed count: 10 records changed whatever the total; label says k10', () async {
+      await SeedLoader(repos, today: today).load(50, areaId: 'glg-east');
+      await engine.syncNow();
+      final r = await ExperimentRunner(repos, engine).run(const RunPlan(
+          experiment: 'E1', strategy: DeltaSync(), network: 'direct', changedPercent: 1, changedCount: 10, runs: 1));
+      expect(r.single.log.runLabel, 'E1-n50-k10-S2-direct-o0-r1');
+      expect(r.single.log.changedCount, 10);
+    });
+
+    test('fixed count larger than the data edits every record once', () async {
+      await SeedLoader(repos, today: today).load(9, areaId: 'glg-east');
+      await engine.syncNow();
+      expect(await ExperimentRunner(repos, engine).editCount(10, 'x'), 9);
+    });
+
     test('S1 sends every record even when 1 % changed', () async {
       await SeedLoader(repos, today: today).load(18, areaId: 'glg-east');
       await engine.syncNow();

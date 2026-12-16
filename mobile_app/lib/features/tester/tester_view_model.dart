@@ -37,6 +37,9 @@ class TesterViewModel extends ChangeNotifier {
   String network = 'direct';
   String experiment = 'E1';
   int changedPercent = 10;
+
+  /// Set: edit this many records before each run instead of a percentage (E1).
+  int? changedCount;
   int runs = 5;
 
   /// Pull overlap for measured runs: 0 (fair between strategies) or 50
@@ -125,6 +128,7 @@ class TesterViewModel extends ChangeNotifier {
             strategy: strategy,
             network: network,
             changedPercent: changedPercent,
+            changedCount: changedCount,
             runs: runs,
             overlap: overlap);
         results = await runner.run(plan, onRun: (i, r) {

@@ -28,8 +28,10 @@ One measured configuration, for example E1 with 500 records and S2:
 3. Phone tester: **Empty phone**, **Add 500**, then **Send now** once on the Sync tab with S3. This is the baseline,
    so the server and phone hold the same records. It isn't one of the measured runs.
 4. Mac: `network_profile.py set 4G` (or 3G / 2G for E3); phone tester: the same network label.
-5. Phone tester: strategy S2, experiment `E1`, changed 10 %, runs 5 → **Run test 5 times**.
-   Labels look like `E1-n500-c10-S2-4G-r3` (experiment, records, % changed, strategy, network, run).
+5. Phone tester: strategy S2, experiment `E1`, changed **10 records**, runs 5 → **Run test 5 times**.
+   Labels look like `E1-n500-k10-S2-4G-o0-r3` (experiment, records, `k10` = 10 records changed or
+   `c10` = 10 % changed, strategy, network, pull overlap, run). E1 changes a fixed 10 records at
+   50 / 500 / 5,000 so that only the data size varies; E2 and E3 use a percentage of 1,000 records.
 6. Repeat 3–5 for S1 and S3 and for 50 / 5000 records.
 7. Phone tester: **Save results (CSV)**, then on the Mac:
    `sh experiments/scripts/pull_phone_log.sh e1_data_volume` (debug build), and
@@ -37,7 +39,13 @@ One measured configuration, for example E1 with 500 records and S2:
 
 - **E2** is the same with 1000 records and changed 1 / 10 / 50 %.
 - **E4:** run `network_profile.py drops --every 2|5|10 --down 1 --for 120` while the phone runs at 3G. Then compare the phone's log (retries, duplicates) with `server_admin.py stats`: no record should be lost or doubled.
-- **E5:** use `clinic_simulator.py` (Maleesha's) as the second device.
+- **E5:** `clinic_simulator.py --pair diff|same|delete` plays both devices, so exactly N records
+  conflict: the clinic edits N records, then the PHM pushes stale edits of the same N (a different
+  field, the same field, or a delete). Example:
+  `python3 experiments/scripts/clinic_simulator.py --pair same --count 50 --strategy S3 --entity growthMeasurement --field weightKg --run-id E5-50-S3-same-r1 --csv experiments/data/e5_pairs.csv`.
+  Reset the server and load the same data before every run. The CSV row counts conflicts detected,
+  edits kept, flagged overwrites and **silent overwrites** (an edit gone from the record with no
+  conflict raised), plus `server_ms`, the server's processing time for the PHM's push (merge time).
 
 Before measuring, turn **Send automatically** off (the tester does it when a run starts), so no unlabelled sync
 runs in between. Build the app in profile mode (`flutter run --profile`) for timings; debug builds are slower.

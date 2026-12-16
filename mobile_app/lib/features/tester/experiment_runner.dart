@@ -17,6 +17,7 @@ class RunPlan {
     required this.changedPercent,
     required this.runs,
     this.overlap = 0,
+    this.changedCount,
   });
 
   /// `E1`, `E2` …: the first part of every run label.
@@ -27,15 +28,23 @@ class RunPlan {
   final String network;
 
   /// Share of the phone's records edited before each run (1, 10, 50).
+  /// Ignored when [changedCount] is set.
   final int changedPercent;
+
+  /// A fixed number of records edited before each run, whatever the total
+  /// (E1: 10 changes at 50, 500 and 5,000 records, so only the data size
+  /// varies). Null: edit [changedPercent] % instead.
+  final int? changedCount;
   final int runs;
 
   /// Pull overlap for these runs (0 = only what is new; the app uses 50).
   final int overlap;
 
   /// `E2-n1000-c10-S3-3G-o0-r4`: everything needed to group runs in pandas.
+  /// `c10` = 10 % changed; `k10` = 10 records changed ([changedCount]).
   String label(int records, int run) =>
-      '$experiment-n$records-c$changedPercent-${strategy.name}-$network-o$overlap-r$run';
+      '$experiment-n$records-${changedCount != null ? 'k$changedCount' : 'c$changedPercent'}'
+      '-${strategy.name}-$network-o$overlap-r$run';
 }
 
 /// Runs an experiment on the phone: before each run, edit [RunPlan.changedPercent]
@@ -66,19 +75,35 @@ class ExperimentRunner {
   /// same run number picks the same records, so S1, S2 and S3 runs change
   /// the same data. Returns how many records were edited.
   Future<int> editPercent(int percent, String tag, {int run = 1}) async {
+    final ids = await _shuffledIds(run);
+    if (ids.isEmpty) return 0;
+    return _editFirst(ids, math.max(1, (ids.length * percent / 100).round()), tag);
+  }
+
+  /// Edits exactly [count] records (or all, if there are fewer). Same run
+  /// number, same records, as [editPercent].
+  Future<int> editCount(int count, String tag, {int run = 1}) async {
+    final ids = await _shuffledIds(run);
+    return _editFirst(ids, math.min(count, ids.length), tag);
+  }
+
+  Future<int> _editFirst(List<(String, String)> ids, int count, String tag) async {
+    for (final (entity, id) in ids.take(count)) {
+      await _edit(entity, id, tag);
+    }
+    return count;
+  }
+
+  /// Every record that is not deleted, in an order fixed by [seed] and [run].
+  Future<List<(String, String)>> _shuffledIds(int run) async {
     final ids = <(String, String)>[];
     for (final MapEntry(key: entity, value: table) in Tables.byEntity.entries) {
       for (final row in await repos.store.db.query(table, columns: ['id'], where: 'deleted = 0', orderBy: 'id')) {
         ids.add((entity, row['id'] as String));
       }
     }
-    if (ids.isEmpty) return 0;
     ids.shuffle(math.Random(seed * 1000 + run));
-    final count = math.max(1, (ids.length * percent / 100).round());
-    for (final (entity, id) in ids.take(count)) {
-      await _edit(entity, id, tag);
-    }
-    return count;
+    return ids;
   }
 
   /// One small change per record type, in a field the PHM really edits.
@@ -110,7 +135,11 @@ class ExperimentRunner {
       for (var i = 1; i <= plan.runs && !_stop; i++) {
         final n = await recordCount();
         final label = plan.label(n, i);
-        await editPercent(plan.changedPercent, label, run: i);
+        if (plan.changedCount != null) {
+          await editCount(plan.changedCount!, label, run: i);
+        } else {
+          await editPercent(plan.changedPercent, label, run: i);
+        }
         SyncResult? result;
         // Auto-sync may be running; wait for it rather than skip the run.
         while ((result = await engine.syncNow(strategy: plan.strategy, runLabel: label)) == null) {
