@@ -76,6 +76,7 @@ class SummariseTest(unittest.TestCase):
         self.assertEqual(s1["time_mean_ms"], 200)
         self.assertEqual(s1["time_median_ms"], 200)
         self.assertEqual(s1["time_p95_ms"], 300)
+        self.assertEqual((s1["time_min_ms"], s1["time_max_ms"]), (100, 300))
         self.assertEqual(s1["sent_mean_b"], 2000)
         self.assertEqual(s2["conflicts"], 2)
         self.assertEqual(s2["time_sd_ms"], 0)  # one run: no spread
