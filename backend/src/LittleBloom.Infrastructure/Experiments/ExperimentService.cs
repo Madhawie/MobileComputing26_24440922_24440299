@@ -20,6 +20,10 @@ public class ExperimentService : IExperimentService
 
     public async Task<ResetResponse> ResetAsync(bool keepSyncLog, CancellationToken ct = default)
     {
+        // After big runs (S1 writes a history row for every record it sends) RecordHistory holds
+        // millions of rows and its DELETE takes longer than the default 30 s command timeout.
+        _db.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
+
         // ExecuteDelete runs one DELETE per table in the database, without loading rows.
         var deleted = 0;
         deleted += await _db.Vaccinations.ExecuteDeleteAsync(ct);

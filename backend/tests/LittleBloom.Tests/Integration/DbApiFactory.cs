@@ -39,7 +39,8 @@ public sealed class DbApiFactory : WebApplicationFactory<Program>, IAsyncLifetim
             services.AddDbContext<AppDbContext>(o => o.UseSqlServer(ConnectionString));
 
             // Dev sign-in code 000000 and the experiment endpoints, as in Development.
-            services.AddSingleton(new AuthOptions { AcceptDevCode = true });
+            // The tests sign in far more often than the 5 codes per 10 minutes a real phone may ask for.
+            services.AddSingleton(new AuthOptions { AcceptDevCode = true, MaxOtpRequestsPer10Min = 10_000 });
             services.AddSingleton(new ExperimentOptions { Enabled = true });
         });
     }
