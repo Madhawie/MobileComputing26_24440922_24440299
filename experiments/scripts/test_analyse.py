@@ -17,11 +17,11 @@ HEADER = ["strategy", "started_at", "duration_ms", "record_count", "changed_coun
           "error_code", "run_label"]
 
 
-def row(label, ms, sent=100, received=200, success=1, conflicts=0):
+def row(label, ms, sent=100, received=200, success=1, conflicts=0, error=""):
     return {"strategy": "S1", "started_at": "2026-12-03T00:00:00Z", "duration_ms": ms,
             "record_count": 0, "changed_count": 0, "bytes_sent": sent,
             "bytes_received": received, "network_profile": "4G", "success": success,
-            "conflicts": conflicts, "duplicates": 0, "retries": 0, "error_code": "",
+            "conflicts": conflicts, "duplicates": 0, "retries": 0, "error_code": error,
             "run_label": label}
 
 
@@ -84,6 +84,37 @@ class SummariseTest(unittest.TestCase):
         self.assertEqual(s1["sent_mean_b"], 2000)
         self.assertEqual(s2["conflicts"], 2)
         self.assertEqual(s2["time_sd_ms"], 0)  # one run: no spread
+
+    def test_configuration_where_every_run_failed_is_kept_with_its_error(self):
+        path = self.write([
+            row("E1-n5000-c10-S1-4G-o0-r1", 250000, success=0, error="TIMEOUT"),
+            row("E1-n5000-c10-S1-4G-o0-r2", 300000, success=0, error="TIMEOUT"),
+        ])
+        rows, _ = analyse.read_rows([path])
+        (s1,) = analyse.summarise(rows)
+        self.assertEqual((s1["runs"], s1["failed"], s1["errors"]), (2, 2, "TIMEOUT"))
+        self.assertNotIn("time_mean_ms", s1)  # no timing from failed runs
+        self.assertEqual(analyse.failure_text(s1), "all 2 failed (TIMEOUT)")
+
+    def test_rows_sorted_by_factor_then_strategy_whatever_the_csv_order(self):
+        path = self.write([
+            row("E3-n1000-c10-S2-2G-o0-r1", 1),  # re-runs appended at the end of the CSV
+            row("E3-n1000-c10-S1-3G-o0-r1", 1),
+            row("E3-n1000-c10-S2-4G-o0-r1", 1),
+            row("E3-n1000-c10-S1-4G-o0-r1", 1),
+        ])
+        rows, _ = analyse.read_rows([path])
+        order = [(s["network"], s["strategy"]) for s in analyse.summarise(rows)]
+        self.assertEqual(order, [("4G", "S1"), ("4G", "S2"), ("3G", "S1"), ("2G", "S2")])
+
+    def test_failed_configuration_is_shown_in_the_markdown_table(self):
+        path = self.write([
+            row("E1-n50-c10-S1-4G-o0-r1", 100),
+            row("E1-n5000-c10-S1-4G-o0-r1", 250000, success=0, error="TIMEOUT"),
+        ])
+        with tempfile.TemporaryDirectory() as out:
+            self.assertEqual(analyse.main([str(path), "--name", "t", "--out", out]), 0)
+            self.assertIn("| 0/1 | all 1 failed (TIMEOUT) |", (Path(out) / "t_summary.md").read_text())
 
     def test_missing_file_gives_a_message_not_a_crash(self):
         with tempfile.TemporaryDirectory() as out:
