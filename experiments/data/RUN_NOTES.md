@@ -81,6 +81,12 @@ Networks are **emulated** with Toxiproxy (latency, jitter and bandwidth; profile
    sign-in limit; fixed in `DbApiFactory`); app 261 passed / 3 failed (widget timing checks on this
    slow PC) and then hung on "database locked", so that run was stopped.
 
+10. **E5 delete vs update (added 22 Dec 2026, asked for by Madhawie):** `clinic_simulator.py --pair delete`,
+    10/50/100 × S1/S2/S3 × 5 runs = 45 runs, same procedure as the other E5 runs (server reset and
+    `seed --mothers 60` before every run, `--entity growthMeasurement --field weightKg`, run ids
+    `E5-<n>-<S>-delete-r<n>`, appended to `e5_clinic.csv`). API only (no phone), API started with the same
+    raised sign-in limit. No failed runs.
+
 ## Quick look (medians; Madhawie's `analyse.py` gives the full tables and graphs)
 
 - E1 (4G, 10 % changed): 500 records S1 9.1 s / 492 KB, S2 0.9 s / 53 KB, S3 1.0 s / 53 KB;
@@ -90,3 +96,6 @@ Networks are **emulated** with Toxiproxy (latency, jitter and bandwidth; profile
   S1 recovery about 190 s (4–5 failed attempts, 25 retries), S2/S3 5–14 s.
 - E5: S1 and S2 lost every conflicting edit silently (10/50/100 of 10/50/100); S3 detected every
   conflict and lost none (different fields merged, same field flagged with the old value kept).
+- E5 delete vs update: S1 and S2 lost the clinic's update silently in every run (the delete won;
+  10/50/100 of 10/50/100); S3 kept the clinic's update and flagged the delete in every run, 0 silent.
+  Server time per run about 0.1–0.2 s for 10 edits and 0.6–0.9 s for 100.
