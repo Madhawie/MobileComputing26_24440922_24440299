@@ -45,7 +45,7 @@ STRATEGY_COLORS = {"S1": "#9B2C48", "S2": "#E0A030", "S3": "#5E4E9A"}
 SUMMARY_COLUMNS = [
     "experiment", "records", "changed_pct", "changed_count", "strategy", "network", "overlap", "runs",
     "failed", "time_mean_ms", "time_median_ms", "time_min_ms", "time_max_ms", "time_p95_ms", "time_sd_ms",
-    "sent_mean_b", "received_mean_b", "total_mean_kb", "conflicts", "duplicates", "retries",
+    "sent_mean_b", "received_mean_b", "total_mean_kb", "conflicts", "duplicates", "retries", "errors",
 ]
 
 
@@ -96,13 +96,34 @@ def read_rows(paths):
                     conflicts=int(r.get("conflicts") or 0),
                     duplicates=int(r.get("duplicates") or 0),
                     retries=int(r.get("retries") or 0),
+                    error=(r.get("error_code") or "").strip(),
                 )
                 rows.append(config)
     return rows, skipped
 
 
+def network_rank(network):
+    """Position of a network on graphs and in tables: fastest first, unknown names last."""
+    return NETWORK_ORDER.index(network) if network in NETWORK_ORDER else len(NETWORK_ORDER)
+
+
+def sort_key(s):
+    """Table order: experiment, then the varied factor, then strategy.
+
+    Re-runs are appended at the end of a CSV, so the order the rows first appear in is not
+    a useful order for the report.
+    """
+    num = lambda v: -1 if v == "" else v
+    return (s["experiment"], s["records"], num(s["changed_pct"]), num(s["changed_count"]),
+            network_rank(s["network"]), num(s["overlap"]), s["strategy"])
+
+
 def summarise(rows):
-    """One summary row per configuration, in the order configurations first appear."""
+    """One summary row per configuration, sorted by experiment, varied factor and strategy.
+
+    A configuration whose runs all failed keeps its row (runs = failed, no timing), and
+    ``errors`` lists the error codes of its failed runs, so a failure is reported, not dropped.
+    """
     groups = OrderedDict()
     for r in rows:
         key = (r["experiment"], r["records"], r["changed"], r["changed_count"], r["strategy"], r["network"], r["overlap"])
@@ -122,6 +143,7 @@ def summarise(rows):
             "conflicts": sum(r["conflicts"] for r in runs),
             "duplicates": sum(r["duplicates"] for r in runs),
             "retries": sum(r["retries"] for r in runs),
+            "errors": ";".join(sorted({r["error"] for r in runs if not r["success"] and r["error"]})),
         }
         if times:
             sent = statistics.mean(r["sent"] for r in ok)
@@ -138,7 +160,13 @@ def summarise(rows):
                 total_mean_kb=round((sent + received) / 1024, 1),
             )
         out.append(row)
-    return out
+    return sorted(out, key=sort_key)
+
+
+def failure_text(s):
+    """'all 5 failed (TIMEOUT)' for a configuration with no successful run."""
+    reason = f' ({s["errors"].replace(";", ", ")})' if s["errors"] else ""
+    return f'all {s["runs"]} failed{reason}'
 
 
 def write_csv(summary, path):
@@ -160,7 +188,7 @@ def write_markdown(summary, path):
             f'{s["changed_count"]} records' if s["changed_count"] != "" else f'{s["changed_pct"]} %',
             s["strategy"], s["network"],
             f'{s["runs"] - s["failed"]}/{s["runs"]}',
-            s.get("time_mean_ms", ""), s.get("time_median_ms", ""),
+            s.get("time_mean_ms", failure_text(s)), s.get("time_median_ms", ""),
             f'{s["time_min_ms"]}–{s["time_max_ms"]}' if "time_min_ms" in s else "",
             kb(s.get("sent_mean_b", "")), kb(s.get("received_mean_b", "")), s["conflicts"],
         ]) + " |")
@@ -184,11 +212,13 @@ def plot(summary, out_dir, name):
     written = []
     for exp, (key, axis_title) in VARIED.items():
         rows = [s for s in summary if s["experiment"] == exp and "time_mean_ms" in s]
-        xs = {x_value(s, key) for s in rows}
+        # Configurations with no successful run have no point to draw; they are marked instead.
+        failed = [s for s in summary if s["experiment"] == exp and "time_mean_ms" not in s]
+        xs = {x_value(s, key) for s in rows + failed}
         if len(xs) < 2:
             continue  # nothing varies yet, so no line to draw
         if key == "network":
-            order = [n for n in NETWORK_ORDER if n in xs] + sorted(xs - set(NETWORK_ORDER))
+            order = sorted(xs, key=network_rank)
         else:
             order = sorted(xs)
 
@@ -206,6 +236,24 @@ def plot(summary, out_dir, name):
             ax_t.errorbar(pos, medians, yerr=[below, above],
                           marker="o", capsize=3, label=strategy, color=color)
             ax_b.plot(pos, [points[x]["total_mean_kb"] for x in xs_s], marker="o", label=strategy, color=color)
+
+        # A failed configuration: an × at the top of both panels, in the strategy's colour,
+        # with the reason, so the missing point reads as a result and not as a gap.
+        # (x in data units, y as a fraction of the panel height.)
+        if failed:
+            for ax in (ax_t, ax_b):  # headroom so the mark never sits on a data point
+                low, high = ax.get_ylim()
+                ax.set_ylim(low, high + 0.3 * (high - low))
+        for i, s in enumerate(failed):
+            x = x_value(s, key)
+            p = order.index(x) if key == "network" else x
+            color = STRATEGY_COLORS.get(s["strategy"])
+            for ax in (ax_t, ax_b):
+                ax.plot([p], [0.93], marker="X", markersize=10, color=color,
+                        transform=ax.get_xaxis_transform(), clip_on=False, linestyle="none")
+                ax.annotate(f'{s["strategy"]}: {failure_text(s)}', (p, 0.93 - 0.08 * (i + 1)),
+                            xycoords=ax.get_xaxis_transform(), ha="right", va="center",
+                            fontsize=8, color=color)
 
         for ax, title in ((ax_t, "Sync time, median and range (ms)"), (ax_b, "Data sent + received (KB)")):
             ax.set_xlabel(axis_title)
